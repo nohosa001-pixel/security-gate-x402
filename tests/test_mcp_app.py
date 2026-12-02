@@ -75,3 +75,21 @@ def test_mcp_app_tools_meta_and_free_dashboard_entrypoint():
     assert res["structuredContent"]["status"] == "ONLINE"
     parsed = json.loads(res["content"][0]["text"])
     assert parsed["view"] == "dashboard"
+
+
+def test_mcp_get_options_glama_and_favicon():
+    g_mcp = client.get("/mcp")
+    assert g_mcp.status_code == 200
+    assert g_mcp.json()["protocol"] == "mcp"
+    assert g_mcp.json()["mcp_app_ui"] == "ui://agrid/verdict-card.html"
+
+    opt_mcp = client.options("/mcp")
+    assert opt_mcp.status_code == 200
+    assert "POST" in opt_mcp.headers.get("access-control-allow-methods", "")
+
+    glama = client.get("/glama.json")
+    assert glama.status_code == 200
+    assert glama.json()["name"] == "agent-security-gate-x402"
+
+    fav = client.get("/favicon.ico")
+    assert fav.status_code == 200

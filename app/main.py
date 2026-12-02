@@ -717,6 +717,60 @@ async def get_a2a_agent_card():
     })
 
 
+@app.get("/glama.json", tags=["MCP"])
+async def get_glama_manifest():
+    """Glama.ai MCP server metadata manifest."""
+    glama_path = Path(__file__).resolve().parent.parent / "glama.json"
+    if glama_path.exists():
+        with open(glama_path, "r", encoding="utf-8") as f:
+            return JSONResponse(content=json.load(f))
+    return JSONResponse({"error": "glama.json not found"}, status_code=404)
+
+
+@app.get("/favicon.ico", tags=["System"])
+async def get_favicon():
+    """Serve project logo as browser favicon."""
+    png_path = STATIC_DIR / "agrid-logo.png"
+    if png_path.exists():
+        return FileResponse(str(png_path), media_type="image/png")
+    if SAFE_ICON_PATH.exists():
+        return FileResponse(str(SAFE_ICON_PATH), media_type="image/svg+xml")
+    return Response(status_code=204)
+
+
+@app.get("/mcp", tags=["MCP"])
+@app.get("/mcp/v1", tags=["MCP"])
+async def get_mcp_endpoint_info():
+    """MCP Streamable HTTP / discovery metadata for clients & indexers probing GET /mcp."""
+    import mcp_server
+    base_url = "https://agent-security-gate-x402-212942243360.asia-northeast3.run.app"
+    return JSONResponse(content={
+        "protocol": "mcp",
+        "transport": "streamable-http+jsonrpc",
+        "endpoint": f"{base_url}/mcp",
+        "serverInfo": mcp_server.MCP_SERVER_INFO,
+        "capabilities": {"tools": {}, "resources": {}},
+        "tool_count": len(mcp_server.TOOLS),
+        "mcp_app_ui": mcp_server.MCP_APP_URI,
+        "server_card": f"{base_url}/.well-known/mcp/server-card.json",
+        "glama_manifest": f"{base_url}/glama.json",
+    })
+
+
+@app.options("/mcp", tags=["MCP"])
+@app.options("/mcp/v1", tags=["MCP"])
+async def options_mcp_endpoint():
+    """CORS preflight handler for browser & remote MCP clients."""
+    return Response(
+        status_code=200,
+        headers={
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+            "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Payment, PAYMENT-SIGNATURE, X-PAYMENT",
+        },
+    )
+
+
 @app.post("/", tags=["MCP"])
 @app.post("/mcp", tags=["MCP"])
 @app.post("/mcp/v1", tags=["MCP"])
