@@ -30,6 +30,11 @@ SECURITY_FINANCE_FEEDS = [
         "FINANCE",
         "https://news.google.com/rss/search?q=(USDC+OR+stablecoin+OR+%22liquidity+risk%22+OR+%22settlement+risk%22+OR+%22central+bank%22)+finance&hl=en-US&gl=US&ceid=US:en",
     ),
+    (
+        "POST_QUANTUM_AND_CRYPTO_AGILITY",
+        "SECURITY",
+        "https://news.google.com/rss/search?q=(%22post-quantum+cryptography%22+OR+%22ML-DSA%22+OR+%22CNSA+2.0%22+OR+%22lattice+cryptography%22+OR+%22Winternitz%22)&hl=en-US&gl=US&ceid=US:en",
+    ),
 ]
 
 
