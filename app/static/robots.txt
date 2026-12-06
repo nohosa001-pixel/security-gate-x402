@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://eudragent.com/sitemap.xml
+Sitemap: https://agent-security-gate-x402-212942243360.asia-northeast3.run.app/sitemap.xml

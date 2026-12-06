@@ -652,6 +652,7 @@ async def get_mcp_server_card():
 
 @app.get("/.well-known/agent.json", tags=["System"])
 @app.get("/.well-known/agent-card.json", tags=["System"])
+@app.post("/.well-known/agent-card.json", include_in_schema=False)
 async def get_a2a_agent_card():
     """Standard A2A Agent Card manifest for autonomous agent discovery crawlers."""
     base_url = "https://agent-security-gate-x402-212942243360.asia-northeast3.run.app"
@@ -801,26 +802,7 @@ async def mcp_jsonrpc_root_handler(request: Request):
         }, status_code=200)
 
 
-@app.get("/robots.txt", tags=["SEO"])
-async def get_robots_txt():
-    if ROBOTS_TXT_PATH.exists():
-        return PlainTextResponse(ROBOTS_TXT_PATH.read_text(encoding="utf-8"))
-    return PlainTextResponse("User-agent: *\nAllow: /\nSitemap: https://eudragent.com/sitemap.xml\n")
-
-
-@app.get("/sitemap.xml", tags=["SEO"])
-async def get_sitemap_xml():
-    if SITEMAP_XML_PATH.exists():
-        return Response(content=SITEMAP_XML_PATH.read_text(encoding="utf-8"), media_type="application/xml")
-    return Response(
-        content='<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://eudragent.com/</loc></url></urlset>',
-        media_type="application/xml"
-    )
-
-
 # --- Core Inspection Endpoints ---
-
-
 
 # Register Sub-Routers
 app.include_router(gate_router)
@@ -833,11 +815,22 @@ app.include_router(erc8004_router)
 app.include_router(brain_router)
 app.include_router(kyw_router)
 
+
 # MCP Tool Endpoints
 @app.get("/mcp/tools", tags=["MCP"])
-async def get_mcp_tools():
-    from mcp_server import TOOLS
-    return JSONResponse(content={"tools": TOOLS})
+@app.post("/mcp/tools", include_in_schema=False)
+async def get_mcp_tools(request: Request):
+    import mcp_server
+    if request.method == "POST":
+        try:
+            body = await request.json()
+            if isinstance(body, dict) and body.get("method") in ("initialize", "tools/list", "resources/list", "resources/read", "ping"):
+                resp = await mcp_server.handle_rpc_request(body)
+                if resp is not None:
+                    return JSONResponse(content=resp)
+        except Exception:
+            pass
+    return JSONResponse(content={"tools": mcp_server.TOOLS})
 
 
 @app.post("/mcp/call", response_model=MCPToolCallResponse, tags=["MCP"])
@@ -845,73 +838,27 @@ async def get_mcp_tools():
 async def call_mcp_tool(
     req: MCPToolCallRequest,
     request: Request,
-    auth_check = Depends(require_x402_payment)
 ):
-    if auth_check is not None:
-        return auth_check
+    import mcp_server
 
-    tool_name = req.name
-    args = req.arguments
+    tool_name = "inspect_agent_output" if req.name == "inspect_security_and_hallucinations" else req.name
+    if tool_name != "open_agrid_security_dashboard":
+        auth_check = await require_x402_payment(request)
+        if auth_check is not None:
+            return auth_check
 
-    if tool_name in ["inspect_security_and_hallucinations", "inspect_agent_output", "verify_agent_output"]:
-        text = args.get("agent_output") or args.get("text", "")
-        ground_truth = args.get("context_ground_truth")
-        audit = audit_payload(text=text, is_code=False, ground_truth=ground_truth)
-        attestation = create_attestation(text, audit.verdict, audit.risk_score, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
-        
-        result_text = json.dumps({
-            "verdict": audit.verdict,
-            "risk_score": audit.risk_score,
-            "is_safe": audit.is_safe,
-            "threats": audit.threats,
-            "nli_verification": audit.nli_verification.model_dump() if audit.nli_verification else None,
-            "attestation": attestation
-        }, indent=2)
+    rpc_resp = await mcp_server.handle_rpc_request({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {"name": tool_name, "arguments": req.arguments or {}},
+    })
+    if rpc_resp and "result" in rpc_resp:
+        content = rpc_resp["result"].get("content", [])
+        return MCPToolCallResponse(content=content, isError=bool(rpc_resp["result"].get("isError", False)))
 
-        return MCPToolCallResponse(content=[{"type": "text", "text": result_text}])
-
-    elif tool_name == "inspect_code_ast_safety":
-        code = args.get("code", "")
-        ast_result = parse_code_ast(code)
-        return MCPToolCallResponse(content=[{"type": "text", "text": json.dumps(ast_result, indent=2)}])
-
-    elif tool_name == "inspect_shell_command_safety":
-        from app.shell_security_engine import shell_security_engine
-        command = args.get("command", "")
-        shell_result = shell_security_engine.audit_command(command)
-        return MCPToolCallResponse(content=[{"type": "text", "text": json.dumps(shell_result, indent=2, ensure_ascii=False)}])
-
-    elif tool_name == "get_onchain_security_attestation":
-        payload = args.get("action_payload", "")
-        audit = audit_payload(text=payload, is_code=False, ground_truth=None)
-        sig = onchain_signer.generate_eip712_signature(payload, audit.risk_score, audit.verdict)
-        return MCPToolCallResponse(content=[{"type": "text", "text": json.dumps(sig, indent=2)}])
-
-    elif tool_name == "get_agent_credit_rating":
-        from app.credit_rating_engine import credit_engine
-        agent_addr = args.get("agent_address", "")
-        credit_data = credit_engine.compute_credit_score(agent_addr)
-        return MCPToolCallResponse(content=[{"type": "text", "text": json.dumps(credit_data, indent=2, ensure_ascii=False)}])
-
-    elif tool_name == "get_eu_ai_act_compliance_passport":
-        from app.compliance_engine import compliance_engine
-        agent_addr = args.get("agent_address", "")
-        passport = compliance_engine.evaluate_compliance(agent_addr)
-        return MCPToolCallResponse(content=[{"type": "text", "text": json.dumps(passport, indent=2, ensure_ascii=False)}])
-
-    elif tool_name == "submit_agent_trade_intent":
-        intent = AgentTradeIntent(
-            agent_address=args.get("agent_address", "0x70997970C51812dc3A010C7d01b50e0d17dc79C8"),
-            pair=args.get("pair", "ETH/USDC"),
-            direction=args.get("direction", "BUY"),
-            amount_usdc=float(args.get("amount_usdc", 10.0)),
-            intent_type=args.get("intent_type", "MARKET"),
-            limit_price=float(args["limit_price"]) if args.get("limit_price") is not None else None
-        )
-        exec_result = exchange_solver.solve_intent(intent)
-        return MCPToolCallResponse(content=[{"type": "text", "text": json.dumps(exec_result.model_dump(), indent=2, ensure_ascii=False)}])
-
-    return MCPToolCallResponse(content=[{"type": "text", "text": f"Tool '{tool_name}' not found."}], isError=True)
+    err_msg = (rpc_resp or {}).get("error", {}).get("message", f"Tool '{req.name}' not found.")
+    return MCPToolCallResponse(content=[{"type": "text", "text": err_msg}], isError=True)
 
 
 if __name__ == "__main__":

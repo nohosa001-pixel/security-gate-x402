@@ -1,7 +1,7 @@
 {
   "serverInfo": {
-    "name": "security-gate-x402",
-    "version": "2.2.1"
+    "name": "agent-security-gate-x402",
+    "version": "2.3.0"
   },
   "description": "Zero-trust Pre-Settlement Customs & Verification Tollgate for autonomous AI agents. Sub-3ms deterministic guardrails, secret leak defense, bounded Safe{Wallet} & Polygon OMS controls, Counterparty KYW & 5-chain USDC Solvency Oracle, and on-chain Proof-of-Safety attestations via x402 on Base, Polygon, Arbitrum, and Solana ($0.002 ~ $0.02).",
   "homepage": "https://agent-security-gate-x402-212942243360.asia-northeast3.run.app",
@@ -148,6 +148,14 @@
           }
         },
         "required": ["counterparty_address"]
+      }
+    },
+    {
+      "name": "open_agrid_security_dashboard",
+      "description": "Opens the interactive A.GRID Security Gate & 5-Chain KYW/USDC Solvency dashboard UI (MCP Apps SEP-1865) displaying live threat audit status, KYW verification counters, and Brain telemetry.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
       }
     }
   ]

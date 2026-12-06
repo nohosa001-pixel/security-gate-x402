@@ -46,6 +46,7 @@ class ReputationProofRequest(BaseModel):
 
 
 @router.get("/.well-known/erc8004-registration.json")
+@router.get("/.well-known/agent-registration.json", include_in_schema=False)
 @router.get("/api/v1/erc8004/registration.json")
 def get_erc8004_registration(
     agent_id: Optional[int] = DEFAULT_POLYGON_AGENT_ID,
