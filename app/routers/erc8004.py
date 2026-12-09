@@ -70,6 +70,19 @@ def create_register_calldata(req: RegisterCalldataRequest) -> Dict[str, Any]:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@router.get("/api/v1/erc8004/validate")
+def describe_erc8004_validate() -> Dict[str, Any]:
+    """Read-only endpoint specification for ERC-8004 payload validation."""
+    return {
+        "endpoint": "/api/v1/erc8004/validate",
+        "method": "POST",
+        "protocol": "ERC-8004",
+        "description": "Inspect payload with A.GRID <5ms Security Gate and return ERC-8004 validation payload.",
+        "required_fields": ["payload_text"],
+        "optional_fields": ["is_code", "ground_truth", "request_hash"],
+    }
+
+
 @router.post("/api/v1/erc8004/validate")
 def validate_for_erc8004(req: ValidationRequest) -> Dict[str, Any]:
     """Inspect payload with A.GRID <5ms Security Gate and return ERC-8004 validation payload."""

@@ -30,6 +30,19 @@ from app.routers.common import require_x402_payment
 
 router = APIRouter()
 
+@router.get("/api/v1/escrow/audit", tags=["Escrow"])
+async def describe_escrow_audit():
+    """Read-only endpoint specification for A2A Escrow deliverable auditing."""
+    return {
+        "endpoint": "/api/v1/escrow/audit",
+        "method": "POST",
+        "protocol": "x402 / EIP-712 AgentEscrow",
+        "description": "Audits an agent task deliverable and issues an EIP-712 attestation for AgentEscrow.sol.",
+        "required_fields": ["job_id", "deliverable"],
+        "optional_fields": ["ground_truth_spec", "is_code", "chain_id", "verifying_contract", "milestones_total", "milestones_done", "quality_score"],
+    }
+
+
 @router.post("/api/v1/escrow/audit", tags=["Escrow"])
 async def audit_escrow_task(
     req: EscrowAuditRequest,
